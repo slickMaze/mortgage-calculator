@@ -33,6 +33,7 @@ button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:trans
 .pstep button:active{background:var(--mint);color:#0b0b0b}
 .pstep span{text-align:center;font-size:13px;color:var(--mute)}
 .pstep span.hot{color:var(--ink);font-weight:700;font-size:15px}
+.btns{display:flex;gap:6px;flex:none}.pill[hidden]{display:none}
 .view{display:none}.view.on{display:block}
 .card{padding:16px 0;border-bottom:1px solid var(--line)}
 .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mute);margin-bottom:8px;gap:8px}
@@ -101,7 +102,7 @@ h2{font-size:28px;line-height:1.1;margin:18px 0 4px}
 <div id="v-calc" class="view on">
   <header class="hero">
     <div class="wrap">
-      <div class="top"><h1 id="addrTitle">Unsaved quote</h1><button class="pill" id="newBtn" type="button">New</button></div>
+      <div class="top"><h1 id="addrTitle">Unsaved quote</h1><span class="btns"><button class="pill" id="authBtn" type="button" hidden>Sign in</button><button class="pill" id="newBtn" type="button">New</button></span></div>
       <div class="big num" id="monthly">$0<small> /mo</small></div>
       <div class="split" id="split"></div>
       <div class="bar" id="bar"></div>
@@ -198,7 +199,8 @@ const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:
 
 const DEF={price:750000,dep:150000,depMode:'$',depPct:20,rate:6.5,term:30,tax:6000,ins:2000,address:'',loadedId:null};
 let S={...DEF}, quotes=[], cmpSel=['current'], seg='saved', draftId=uid(), touched=false;
-let db=null, base=null;
+let db=null, base=null, paths={cur:'/current',quotes:'/lists/quotes'}, auth=null, who='';
+const qp=id=>base+paths.quotes+'/'+id;
 
 function calc(q){
   const price=+q.price||0, dep=Math.min(+q.dep||0,price), loan=Math.max(price-dep,0);
@@ -216,18 +218,18 @@ function dbWrite(key,fn){if(!db)return;queues[key]=(queues[key]||Promise.resolve
 const clean=o=>JSON.parse(JSON.stringify(o));
 function putQuote(q){
   const i=quotes.findIndex(x=>x.id===q.id); if(i>=0)quotes[i]=q; else quotes.unshift(q);
-  saveLocal(); dbWrite(q.id,()=>db.doc(base+'/lists/quotes/'+q.id).set(clean(q)));
+  saveLocal(); dbWrite(q.id,()=>db.doc(qp(q.id)).set(clean(q)));
   const hist=quotes.filter(x=>x.kind==='history').sort((a,b)=>b.ts-a.ts);
   hist.slice(60).forEach(x=>delQuote(x.id));
 }
 function delQuote(id){
   quotes=quotes.filter(x=>x.id!==id); cmpSel=cmpSel.filter(x=>x!==id); saveLocal();
-  dbWrite(id,()=>db.doc(base+'/lists/quotes/'+id).delete());
+  dbWrite(id,()=>db.doc(qp(id)).delete());
 }
 let curT;
 function saveCurrent(){
   saveLocal(); clearTimeout(curT);
-  curT=setTimeout(()=>dbWrite('current',()=>db.doc(base+'/current').set(clean({S,cmpSel,ts:Date.now()}))),900);
+  curT=setTimeout(()=>dbWrite('current',()=>db.doc(base+paths.cur).set(clean({S,cmpSel,ts:Date.now()}))),900);
 }
 
 /* ---------- history: each distinct quote you work on is recorded after a pause ---------- */
@@ -430,27 +432,85 @@ let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('o
 /* ---------- start: reopen last quote ---------- */
 loadLocal(); fill();
 
+async function connect(d,b,pth,name){
+  db=d; base=b; paths=pth; who=name||'';
+  const [cur,qs]=await Promise.all([db.doc(base+paths.cur).get(),db.collection(base+paths.quotes).get()]);
+  const remote=qs.docs.map(s=>({...s.data(),id:s.id||s.data().id}));
+  if(!qs.metadata?.fromCache){
+    const ids=new Set(remote.map(x=>x.id));
+    const localOnly=quotes.filter(x=>!ids.has(x.id));
+    quotes=remote.concat(localOnly);
+    localOnly.forEach(q=>dbWrite(q.id,()=>db.doc(qp(q.id)).set(clean(q))));
+    if(localOnly.length&&auth)toast('Moved '+localOnly.length+' quote'+(localOnly.length>1?'s':'')+' to your account');
+  }else if(remote.length){quotes=remote}
+  if(cur.exists&&!touched){const v=cur.data();if(v.S){S={...DEF,...v.S};cmpSel=v.cmpSel||cmpSel}}
+  saveLocal(); fill();
+  if($('#v-quotes').classList.contains('on'))renderList(); if($('#v-cmp').classList.contains('on'))renderCmp();
+  authUI();
+}
+function authUI(){
+  const b=$('#authBtn'); if(!auth){b.hidden=true;return}
+  b.hidden=false; b.classList.remove('arm');
+  b.textContent=db?'✓ '+(who.split(' ')[0]||'Signed in'):'Sign in';
+  $('#syncNote').textContent=db?'Signed in'+(who?' as '+who:'')+'. Quotes are saved to your Google account and show on any device.':'Quotes are saved on this phone. Sign in with Google to keep them in your account.';
+}
+$('#authBtn').addEventListener('click',async()=>{
+  const b=$('#authBtn');
+  if(!db){try{b.textContent='Signing in…';await auth.signIn()}catch(e){console.warn(e);toast('Sign-in did not finish');authUI()}return}
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Sign out?';setTimeout(()=>{if(b.classList.contains('arm'))authUI()},3000);return}
+  await auth.signOut();
+});
+window.mcSync={
+  ready:a=>{auth=a;authUI()},
+  connect:(d,b,pth,name)=>connect(d,b,pth,name).catch(e=>{console.warn('sync off',e);db=null;toast('Could not reach your account');authUI()}),
+  disconnect:()=>{const was=!!db;db=null;base=null;who='';authUI();if(was)toast('Signed out. Quotes stay on this phone.')}
+};
 (async()=>{
   try{
     if(!window.claude?.use)return;
     const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!d||!u)return;
     const id=await u.id(); if(!id)return;
-    db=d; base='data/users/'+id;
-    const [cur,qs]=await Promise.all([db.doc(base+'/current').get(),db.collection(base+'/lists/quotes').get()]);
-    const remote=qs.docs.map(s=>({...s.data(),id:s.id||s.data().id}));
-    if(!qs.metadata?.fromCache){
-      const ids=new Set(remote.map(x=>x.id));
-      const localOnly=quotes.filter(x=>!ids.has(x.id));
-      quotes=remote.concat(localOnly);
-      localOnly.forEach(q=>dbWrite(q.id,()=>db.doc(base+'/lists/quotes/'+q.id).set(clean(q))));
-    }else if(remote.length){quotes=remote}
-    if(cur.exists&&!touched){const v=cur.data();if(v.S){S={...DEF,...v.S};cmpSel=v.cmpSel||cmpSel}}
-    saveLocal(); fill();
-    if($('#v-quotes').classList.contains('on'))renderList(); if($('#v-cmp').classList.contains('on'))renderCmp();
+    await connect(d,'data/users/'+id,{cur:'/current',quotes:'/lists/quotes'});
     $('#syncNote').textContent='Saved to your Claude account, so quotes follow you to any device.';
   }catch(e){console.warn('sync off',e)}
 })();
+}
+</script>
+<script type="module">
+/* Google sign-in + Firestore (only on the standalone site, not inside Claude) */
+if(!(window.claude&&window.claude.use)&&/^https?:$/.test(location.protocol)&&window.mcSync){
+  try{
+    const g='https://www.gstatic.com/firebasejs/13.5.1/';
+    const [{initializeApp},A,F]=await Promise.all([import(g+'firebase-app.js'),import(g+'firebase-auth.js'),import(g+'firebase-firestore.js')]);
+    const app=initializeApp({
+      apiKey:"AIzaSyDF8MkJPM8B3l7LC56QNcNcMhL2q9Paam4",
+      authDomain:"slick-mortgage-calculator.firebaseapp.com",
+      projectId:"slick-mortgage-calculator",
+      storageBucket:"slick-mortgage-calculator.firebasestorage.app",
+      messagingSenderId:"298014151528",
+      appId:"1:298014151528:web:7ce3364a416be0ac6b3cdd"
+    });
+    const auth=A.getAuth(app), fs=F.getFirestore(app);
+    const ref=p=>F.doc(fs,p);
+    const adapter={
+      doc:p=>({set:o=>F.setDoc(ref(p),o),delete:()=>F.deleteDoc(ref(p)),get:async()=>{const s=await F.getDoc(ref(p));return{exists:s.exists(),data:()=>s.data()}}}),
+      collection:p=>({get:async()=>{const s=await F.getDocs(F.collection(fs,p));return{docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:{fromCache:s.metadata.fromCache}}}})
+    };
+    A.getRedirectResult(auth).catch(e=>console.warn(e));
+    mcSync.ready({
+      signIn:async()=>{
+        const pr=new A.GoogleAuthProvider(); pr.setCustomParameters({prompt:'select_account'});
+        try{await A.signInWithPopup(auth,pr)}
+        catch(e){if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test(e.code||''))await A.signInWithRedirect(auth,pr);else throw e}
+      },
+      signOut:()=>A.signOut(auth)
+    });
+    A.onAuthStateChanged(auth,u=>{
+      if(u)mcSync.connect(adapter,'users/'+u.uid,{cur:'/meta/current',quotes:'/quotes'},u.displayName||u.email||'');
+      else mcSync.disconnect();
+    });
+  }catch(e){console.warn('Firebase not loaded',e)}
 }
 </script>
 </body>
