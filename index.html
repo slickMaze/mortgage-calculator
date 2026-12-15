@@ -456,7 +456,7 @@ function authUI(){
 }
 $('#authBtn').addEventListener('click',async()=>{
   const b=$('#authBtn');
-  if(!db){try{b.textContent='Signing in…';await auth.signIn()}catch(e){console.warn(e);toast('Sign-in did not finish');authUI()}return}
+  if(!db){try{b.textContent='Signing in…';await auth.signIn()}catch(e){console.warn(e);const c=String(e&&e.code||e&&e.message||'unknown').replace('auth/','');$('#syncNote').textContent='Sign-in error: '+c;toast('Sign-in failed: '+c);authUI();$('#syncNote').textContent='Sign-in error: '+c}return}
   if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Sign out?';setTimeout(()=>{if(b.classList.contains('arm'))authUI()},3000);return}
   await auth.signOut();
 });
