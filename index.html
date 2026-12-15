@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mortgage">
+<title>Mortgage calculator</title>
+<meta name="claude:search" content="A simple phone-friendly mortgage calculator. Set the price with a slider, and the deposit percent, interest rate, yearly tax and insurance with quick plus and minus jump buttons. Save quotes by property address, browse a history of past quotes, and compare up to three side by side with the monthly payment highlighted.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--mute:light-dark(#5d5d5d,#a3a3a3);--line:light-dark(#e3e3e3,#2a2a2a);--field:light-dark(#f4f4f4,#171717);--mint:#b8f5d0;--hero:light-dark(#b8f5d0,#111);--heroInk:light-dark(#0b0b0b,#b8f5d0);--acc:light-dark(#0a7a45,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.hero{background:var(--hero);color:var(--heroInk);padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+.hero .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hero h1{font-size:15px;font-weight:500;margin:0;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.big{font-size:52px;font-weight:700;line-height:1.05;margin:6px 0 2px;letter-spacing:-.02em}
+.big small{font-size:18px;font-weight:500;opacity:.75}
+.split{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;opacity:.85}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:10px;background:rgba(0,0,0,.08)}
+.bar i{display:block;height:100%}
+.pill{border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+.view{display:none}.view.on{display:block}
+.card{padding:16px 0;border-bottom:1px solid var(--line)}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mute);margin-bottom:8px;gap:8px}
+.lbl b{color:var(--ink);font-weight:600}
+.in{width:100%;font-size:20px;font-weight:600;font-family:"Space Grotesk",Inter,sans-serif;background:var(--field);border:1.5px solid transparent;border-radius:12px;padding:10px 12px;min-height:48px;text-align:center}
+.in:focus{border-color:var(--acc);outline:0}
+.pre{position:relative}.pre span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:16px;pointer-events:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input[type=range]{width:100%;height:44px;accent-color:#0a7a45;margin:4px 0 0}
+.rng{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.seek{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2.2fr) repeat(3,minmax(0,1fr));gap:4px;align-items:center}
+.seek.two{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,2.2fr) repeat(2,minmax(0,1fr))}
+.seek button{min-height:44px;border-radius:10px;background:var(--field);font-size:13px;font-weight:600;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.seek button:active{background:var(--mint);color:#0b0b0b}
+.seek .in{font-size:17px;padding:10px 4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;background:var(--field);font-size:14px;font-weight:600}
+.chip.on{background:var(--ink);color:var(--bg)}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:16px 0}
+.btn{min-height:50px;border-radius:14px;font-weight:600;background:var(--field)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;min-height:60px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button.on{color:var(--ink)}
+nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:3px;margin:16px 0 10px}
+.seg button{flex:1;min-height:40px;border-radius:10px;font-weight:600;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.search{width:100%;background:var(--field);border:0;border-radius:12px;padding:10px 14px;min-height:44px;font-size:16px}
+.list{list-style:none;margin:8px 0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .main{flex:1;text-align:left;padding:0}
+.list .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .s{font-size:13px;color:var(--mute)}
+.list .m{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:18px;text-align:right;white-space:nowrap}
+.ck{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ck span{width:22px;height:22px;border:2px solid var(--mute);border-radius:6px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.ck.on span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.del{width:40px;height:44px;color:var(--mute);font-size:20px;flex:none}
+.del.arm{color:#c62828;font-size:12px;font-weight:700;width:60px}
+.empty{color:var(--mute);text-align:center;padding:32px 8px}
+h2{font-size:28px;line-height:1.1;margin:18px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.cmp{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.cmp th,.cmp td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
+.cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--mute);font-weight:500;width:30%}
+.cmp thead th{font-weight:700;vertical-align:bottom;font-size:13px}
+.cmp tr.tot td{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--ink);border-bottom:0;padding-top:14px}
+.cmp tr.tot td:first-child{font-size:14px}
+.cmp td.best{background:var(--mint);color:#0b0b0b;border-radius:8px}
+.cmp tr.diff td{font-size:13px;color:var(--mute);border-bottom:0}
+.cmp tr.sec td{font-size:12px;color:var(--mute);border-bottom:0;padding-top:16px;font-weight:600}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sheet form{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 12px;font-family:"Space Grotesk",sans-serif;font-size:22px}
+.sheet .in{text-align:left;font-size:17px;font-family:Inter,sans-serif;font-weight:500}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;white-space:nowrap}
+.toast.on{opacity:1}
+.note{font-size:12px;color:var(--mute);text-align:center;padding:8px 0 16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="v-calc" class="view on">
+  <header class="hero">
+    <div class="wrap">
+      <div class="top"><h1 id="addrTitle">Unsaved quote</h1><button class="pill" id="newBtn" type="button">New</button></div>
+      <div class="big num" id="monthly">$0<small> /mo</small></div>
+      <div class="split" id="split"></div>
+      <div class="bar" id="bar"></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="card">
+      <div class="lbl"><span>Price</span><b id="loanLbl"></b></div>
+      <div class="pre"><span>$</span><input class="in" id="price" inputmode="numeric" autocomplete="off"></div>
+      <input type="range" id="priceR" min="50000" max="3000000" step="5000" aria-label="Price slider">
+      <div class="rng"><span>$50k</span><span>$3M</span></div>
+    </section>
+    <section class="card">
+      <div class="lbl"><span>Deposit %</span><span>or type $ below</span></div>
+      <div class="seek" data-k="depP"></div>
+      <div class="pre" style="margin-top:8px"><span>$</span><input class="in" id="dep" inputmode="numeric" autocomplete="off" aria-label="Deposit dollars"></div>
+    </section>
+    <section class="card">
+      <div class="lbl"><span>Interest rate %</span></div>
+      <div class="seek two" data-k="rate"></div>
+      <div class="lbl" style="margin-top:14px"><span>Term (years)</span></div>
+      <div class="chips" id="termChips"><button type="button" class="chip" data-t="15">15</button><button type="button" class="chip" data-t="20">20</button><button type="button" class="chip" data-t="25">25</button><button type="button" class="chip" data-t="30">30</button><input class="in" id="term" inputmode="numeric" autocomplete="off" aria-label="Term years" style="width:90px;min-height:40px;padding:6px;font-size:16px"></div>
+    </section>
+    <section class="card">
+      <div class="lbl"><span>Property tax per year</span><b id="taxMo"></b></div>
+      <div class="seek" data-k="tax"></div>
+    </section>
+    <section class="card">
+      <div class="lbl"><span>Insurance per year</span><b id="insMo"></b></div>
+      <div class="seek" data-k="ins"></div>
+    </section>
+    <div class="actions">
+      <button class="btn" id="cmpAdd" type="button">Compare this</button>
+      <button class="btn pri" id="saveBtn" type="button">Save quote</button>
+    </div>
+    <p class="note" id="syncNote">Your quotes are saved automatically.</p>
+  </main>
+</div>
+
+<div id="v-quotes" class="view">
+  <main class="wrap">
+    <div class="seg" role="tablist">
+      <button type="button" data-seg="saved" class="on">Saved</button>
+      <button type="button" data-seg="history">History</button>
+    </div>
+    <input class="search" id="q" type="search" placeholder="Search address" aria-label="Search">
+    <ul class="list" id="list"></ul>
+    <p class="note">Tick up to 3 to compare. Tap a quote to open it.</p>
+  </main>
+</div>
+
+<div id="v-cmp" class="view">
+  <main class="wrap">
+    <h2 id="cmpHead">Compare</h2>
+    <p class="sub" id="cmpSub">Pick 2 or 3 quotes below.</p>
+    <div id="cmpTable"></div>
+    <div class="lbl" style="margin-top:20px"><span>Quotes to compare</span><button class="chip" id="clearCmp" type="button">Clear</button></div>
+    <ul class="list" id="pick"></ul>
+  </main>
+</div>
+
+<nav>
+  <button type="button" data-v="calc" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>Calculator</button>
+  <button type="button" data-v="quotes"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Quotes</button>
+  <button type="button" data-v="cmp"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Compare</button>
+</nav>
+
+<div class="sheet" id="sheet">
+  <form id="saveForm">
+    <h3>Save quote</h3>
+    <div class="lbl"><span>Property address</span></div>
+    <input class="in" id="addr" autocomplete="street-address" placeholder="12 Example St" required>
+    <p class="sub" id="saveHint" style="margin-top:8px"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="cancelSave">Cancel</button>
+      <button class="btn pri" type="submit" id="saveMain">Save</button>
+      <button class="btn" type="button" id="saveNew" style="grid-column:1/-1">Save as new quote</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LS='mortgage.v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n||0).toLocaleString('en-US');
+const k=n=>n>=1e6?'$'+(n/1e6).toFixed(n%1e6?2:0).replace(/\.?0+$/,'')+'M':'$'+Math.round(n/1000)+'k';
+const num=s=>{const v=parseFloat(String(s).replace(/[^0-9.\-]/g,''));return isFinite(v)?v:0};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
+
+const DEF={price:750000,dep:150000,depMode:'$',depPct:20,rate:6.5,term:30,tax:6000,ins:2000,address:'',loadedId:null};
+let S={...DEF}, quotes=[], cmpSel=['current'], seg='saved', draftId=uid(), touched=false;
+let db=null, base=null;
+
+function calc(q){
+  const price=+q.price||0, dep=Math.min(+q.dep||0,price), loan=Math.max(price-dep,0);
+  const r=(+q.rate||0)/1200, n=Math.max(1,Math.round((+q.term||30)*12));
+  const pi=loan?(r?loan*r/(1-Math.pow(1+r,-n)):loan/n):0;
+  const tax=(+q.tax||0)/12, ins=(+q.ins||0)/12;
+  return {loan,pi,tax,ins,total:pi+tax+ins,depPct:price?dep/price*100:0,interest:pi*n-loan};
+}
+
+/* ---------- storage: localStorage now, private cloud db when available ---------- */
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({S,quotes,cmpSel}))}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S={...DEF,...d.S};quotes=Array.isArray(d.quotes)?d.quotes:[];cmpSel=d.cmpSel||cmpSel}}catch(e){}}
+const queues={};
+function dbWrite(key,fn){if(!db)return;queues[key]=(queues[key]||Promise.resolve()).then(fn).catch(e=>console.warn('db',e))}
+const clean=o=>JSON.parse(JSON.stringify(o));
+function putQuote(q){
+  const i=quotes.findIndex(x=>x.id===q.id); if(i>=0)quotes[i]=q; else quotes.unshift(q);
+  saveLocal(); dbWrite(q.id,()=>db.doc(base+'/lists/quotes/'+q.id).set(clean(q)));
+  const hist=quotes.filter(x=>x.kind==='history').sort((a,b)=>b.ts-a.ts);
+  hist.slice(60).forEach(x=>delQuote(x.id));
+}
+function delQuote(id){
+  quotes=quotes.filter(x=>x.id!==id); cmpSel=cmpSel.filter(x=>x!==id); saveLocal();
+  dbWrite(id,()=>db.doc(base+'/lists/quotes/'+id).delete());
+}
+let curT;
+function saveCurrent(){
+  saveLocal(); clearTimeout(curT);
+  curT=setTimeout(()=>dbWrite('current',()=>db.doc(base+'/current').set(clean({S,cmpSel,ts:Date.now()}))),900);
+}
+
+/* ---------- history: each distinct quote you work on is recorded after a pause ---------- */
+let histT;
+function recordHistory(){
+  clearTimeout(histT);
+  histT=setTimeout(()=>{
+    const c=calc(S);
+    putQuote({id:draftId,kind:'history',address:S.address||'',price:S.price,dep:S.dep,rate:S.rate,term:S.term,tax:S.tax,ins:S.ins,monthly:c.total,ts:Date.now()});
+    if(seg==='history'&&$('#v-quotes').classList.contains('on'))renderList();
+  },3000);
+}
+
+/* ---------- calculator UI ---------- */
+const fmtIn=n=>Math.round(n).toLocaleString('en-US');
+const SEEK={depP:{steps:[1,2,5],lab:d=>d+'%',name:'Deposit percent',im:'decimal'},rate:{steps:[0.05,0.1],lab:d=>String(d),name:'Interest rate',im:'decimal'},
+  tax:{steps:[1000,2000,5000],lab:d=>d/1000+'k',name:'Tax per year',im:'numeric'},ins:{steps:[100,200,500],lab:d=>String(d),name:'Insurance per year',im:'numeric'}};
+function seekHTML(key){
+  const c=SEEK[key], st=c.steps;
+  return [...st].reverse().map(d=>`<button type="button" data-d="${-d}" aria-label="minus ${c.lab(d)}">−${c.lab(d)}</button>`).join('')
+   +`<div class="pre"><input class="in" id="${key}" inputmode="${c.im}" autocomplete="off" aria-label="${c.name}"></div>`
+   +st.map(d=>`<button type="button" data-d="${d}" aria-label="plus ${c.lab(d)}">+${c.lab(d)}</button>`).join('');
+}
+$$('.seek').forEach(el=>el.innerHTML=seekHTML(el.dataset.k));
+
+function fill(){
+  const c=calc(S);
+  const set=(id,v)=>{const e=$('#'+id); if(document.activeElement!==e)e.value=v};
+  set('price',fmtIn(S.price)); $('#priceR').value=S.price;
+  set('dep',fmtIn(S.dep)); set('depP',+(S.depMode==='%'?S.depPct:c.depPct).toFixed(2));
+  set('rate',S.rate); set('term',S.term); set('tax',fmtIn(S.tax)); set('ins',fmtIn(S.ins));
+  render();
+}
+function render(){
+  const c=calc(S);
+  $('#monthly').innerHTML=esc(money(c.total))+'<small> /mo</small>';
+  $('#split').innerHTML=[['Loan',c.pi],['Tax',c.tax],['Insurance',c.ins]].map(([l,v])=>`<span>${l} ${esc(money(v))}</span>`).join('');
+  const t=c.total||1;
+  $('#bar').innerHTML=`<i style="width:${c.pi/t*100}%;background:#0b0b0b"></i><i style="width:${c.tax/t*100}%;background:#0a7a45"></i><i style="width:${c.ins/t*100}%;background:#6fcf97"></i>`;
+  $('#loanLbl').textContent='Loan '+money(c.loan);
+  $('#taxMo').textContent=money(c.tax)+'/mo'; $('#insMo').textContent=money(c.ins)+'/mo';
+  $('#addrTitle').textContent=S.address||'Unsaved quote';
+  $$('#termChips [data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===+S.term));
+}
+function changed(){touched=true; render(); saveCurrent(); recordHistory()}
+function setPrice(p){
+  S.price=Math.max(0,Math.round(p));
+  if(S.depMode==='%')S.dep=Math.round(S.price*S.depPct/100);
+  S.dep=Math.min(S.dep,S.price);
+}
+$('#price').addEventListener('input',e=>{setPrice(num(e.target.value));fillExcept('price');changed()});
+$('#priceR').addEventListener('input',e=>{setPrice(+e.target.value);fillExcept('priceR');changed()});
+$('#dep').addEventListener('input',e=>{S.dep=Math.min(num(e.target.value),S.price);S.depMode='$';S.depPct=S.price?S.dep/S.price*100:0;fillExcept('dep');changed()});
+$('#depP').addEventListener('input',e=>{S.depPct=Math.min(num(e.target.value),100);S.depMode='%';S.dep=Math.round(S.price*S.depPct/100);fillExcept('depP');changed()});
+$('#rate').addEventListener('input',e=>{S.rate=num(e.target.value);changed()});
+$('#term').addEventListener('input',e=>{S.term=num(e.target.value)||30;changed()});
+$('#termChips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.term=+b.dataset.t;fill();changed()});
+['tax','ins'].forEach(key=>$('#'+key).addEventListener('input',e=>{S[key]=Math.max(0,num(e.target.value));changed()}));
+function fillExcept(id){const a=document.activeElement;fill()}
+$$('.in').forEach(i=>{i.addEventListener('focus',()=>setTimeout(()=>i.select(),0));i.addEventListener('blur',fill)});
+
+/* seek buttons: tap to jump, hold to keep jumping like a scrub bar */
+$$('.seek').forEach(el=>{
+  const key=el.dataset.k; let t1,t2;
+  const step=d=>{
+    if(key==='rate')S.rate=Math.max(0,Math.round((S.rate+d)*1000)/1000);
+    else if(key==='depP'){const cur=S.depMode==='%'?S.depPct:calc(S).depPct;S.depPct=Math.min(100,Math.max(0,Math.round((cur+d)*100)/100));S.depMode='%';S.dep=Math.round(S.price*S.depPct/100)}
+    else S[key]=Math.max(0,S[key]+d);
+    fill();changed()};
+  const stop=()=>{clearTimeout(t1);clearInterval(t2)};
+  el.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const d=+b.dataset.d;step(d);t1=setTimeout(()=>t2=setInterval(()=>step(d),140),450)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,stop));
+  el.addEventListener('keydown',e=>{const b=e.target.closest('button');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();step(+b.dataset.d)}});
+});
+
+$('#newBtn').addEventListener('click',()=>{S={...DEF};draftId=uid();fill();saveCurrent();toast('New quote')});
+
+/* ---------- save ---------- */
+const loadedSaved=()=>S.loadedId&&quotes.find(x=>x.id===S.loadedId&&x.kind==='saved');
+$('#saveBtn').addEventListener('click',()=>{
+  const ls=loadedSaved();
+  $('#addr').value=S.address||'';
+  $('#saveMain').textContent=ls?'Update':'Save';
+  $('#saveNew').style.display=ls?'':'none';
+  $('#saveHint').textContent=ls?'Update changes “'+ls.address+'”. Save as new keeps it and adds another quote. Change the address if it is a different property.':'';
+  $('#sheet').classList.add('on');setTimeout(()=>$('#addr').focus(),50)});
+$('#saveNew').addEventListener('click',()=>doSave(true));
+$('#cancelSave').addEventListener('click',()=>$('#sheet').classList.remove('on'));
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on')});
+$('#saveForm').addEventListener('submit',e=>{e.preventDefault();doSave(false)});
+function doSave(asNew){
+  let address=$('#addr').value.trim(); if(!address){$('#addr').focus();return}
+  const same=a=>quotes.find(x=>x.kind==='saved'&&x.address.toLowerCase()===a.toLowerCase());
+  let ex=null;
+  if(asNew){let n=2;const b=address;while(same(address))address=b+' ('+(n++)+')'}
+  else ex=loadedSaved()||same(address);
+  const id=ex?ex.id:uid();
+  S.address=address; S.loadedId=id;
+  clearTimeout(histT);
+  putQuote({id,kind:'saved',address,price:S.price,dep:S.dep,rate:S.rate,term:S.term,tax:S.tax,ins:S.ins,monthly:calc(S).total,ts:Date.now()});
+  if(quotes.some(x=>x.id===draftId&&x.kind==='history'))delQuote(draftId);
+  draftId=uid();
+  $('#sheet').classList.remove('on'); render(); saveCurrent(); toast(ex?'Quote updated':asNew?'Saved as new quote':'Quote saved');
+}
+
+function openQuote(q){
+  S={...DEF,price:q.price,dep:q.dep,depMode:'$',rate:q.rate,term:q.term,tax:q.tax,ins:q.ins,address:q.address||'',loadedId:q.id};
+  S.depPct=S.price?S.dep/S.price*100:0;
+  draftId=uid(); clearTimeout(histT); fill(); saveCurrent(); go('calc');
+}
+
+/* ---------- quotes list ---------- */
+function label(q){return q.address||('Quote · '+k(q.price))}
+function renderList(){
+  const f=$('#q').value.trim().toLowerCase();
+  const items=quotes.filter(x=>x.kind===seg&&(!f||(x.address||'').toLowerCase().includes(f))).sort((a,b)=>b.ts-a.ts);
+  $('#list').innerHTML=items.length?items.map(q=>`<li data-id="${esc(q.id)}">
+    <button type="button" class="ck ${cmpSel.includes(q.id)?'on':''}" data-act="ck" aria-label="Compare"><span>${cmpSel.includes(q.id)?'✓':''}</span></button>
+    <button type="button" class="main" data-act="open"><div class="t">${esc(label(q))}</div><div class="s">${esc(k(q.price))} · ${esc(q.rate)}% · ${esc(when(q.ts))}</div></button>
+    <div class="m">${esc(money(q.monthly))}</div>
+    <button type="button" class="del" data-act="del" aria-label="Delete">×</button></li>`).join('')
+    :`<li class="empty">${seg==='saved'?'No saved quotes yet. Tap “Save quote” on the calculator.':'Quotes you work on show up here automatically.'}</li>`;
+}
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return; const id=b.closest('li').dataset.id; const q=quotes.find(x=>x.id===id); if(!q)return;
+  if(b.dataset.act==='open')openQuote(q);
+  if(b.dataset.act==='ck'){toggleCmp(id);renderList()}
+  if(b.dataset.act==='del'){
+    if(b.classList.contains('arm')){delQuote(id);renderList();toast('Deleted')}
+    else{b.classList.add('arm');b.textContent='Delete';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='×'}},2500)}
+  }
+});
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>{seg=b.dataset.seg;$$('.seg button').forEach(x=>x.classList.toggle('on',x===b));renderList()}));
+$('#q').addEventListener('input',renderList);
+
+/* ---------- compare ---------- */
+function toggleCmp(id){
+  if(cmpSel.includes(id))cmpSel=cmpSel.filter(x=>x!==id);
+  else{if(cmpSel.length>=3){toast('Compare holds 3 — remove one first');return}cmpSel.push(id)}
+  saveCurrent();
+}
+$('#cmpAdd').addEventListener('click',()=>{
+  const c=calc(S);
+  const snap={id:draftId,kind:'history',address:S.address||'',price:S.price,dep:S.dep,rate:S.rate,term:S.term,tax:S.tax,ins:S.ins,monthly:c.total,ts:Date.now()};
+  const same=S.loadedId&&quotes.find(x=>x.id===S.loadedId&&x.price===S.price&&x.dep===S.dep&&x.rate===S.rate&&x.term===S.term&&x.tax===S.tax&&x.ins===S.ins);
+  const id=same?same.id:snap.id;
+  if(!same){clearTimeout(histT);putQuote(snap);draftId=uid()}
+  cmpSel=cmpSel.filter(x=>x!=='current');
+  if(!cmpSel.includes(id)){if(cmpSel.length>=3)cmpSel.shift();cmpSel.push(id)}
+  saveCurrent(); go('cmp');
+});
+$('#clearCmp').addEventListener('click',()=>{cmpSel=[];saveCurrent();renderCmp()});
+function cmpItems(){return cmpSel.map(id=>id==='current'?{...S,id:'current',address:S.address?S.address+' (now)':'Calculator now'}:quotes.find(x=>x.id===id)).filter(Boolean)}
+function renderCmp(){
+  const it=cmpItems(), cs=it.map(calc);
+  if(it.length<2){$('#cmpTable').innerHTML='';$('#cmpHead').textContent='Compare';$('#cmpSub').textContent='Pick 2 or 3 quotes below, or tap “Compare this” on the calculator.'}
+  else{
+    const min=Math.min(...cs.map(c=>c.total)), bi=cs.findIndex(c=>c.total===min);
+    $('#cmpHead').textContent=`${label(it[bi])} is ${money(Math.max(...cs.map(c=>c.total))-min)}/mo cheaper`;
+    $('#cmpSub').textContent='Lowest monthly payment is highlighted.';
+    const rows=[
+      ['Price',q=>money(q.price)],['Deposit',q=>money(q.dep)],['Deposit %',(q,c)=>c.depPct.toFixed(1)+'%'],['Loan',(q,c)=>money(c.loan)],
+      ['Rate',q=>q.rate+'%'],['Term',q=>q.term+' yrs'],['Tax / yr',q=>money(q.tax)],['Insurance / yr',q=>money(q.ins)],
+      ['sec','Monthly'],['Loan',(q,c)=>money(c.pi)],['Tax',(q,c)=>money(c.tax)],['Insurance',(q,c)=>money(c.ins)]
+    ];
+    const head=`<thead><tr><th></th>${it.map(q=>`<th>${esc(label(q))}</th>`).join('')}</tr></thead>`;
+    const body=rows.map(([l,f])=>l==='sec'?`<tr class="sec"><td colspan="${it.length+1}">${f}</td></tr>`:`<tr><td>${l}</td>${it.map((q,i)=>`<td>${esc(f(q,cs[i]))}</td>`).join('')}</tr>`).join('')
+      +`<tr class="tot"><td>Total / mo</td>${cs.map((c,i)=>`<td class="${i===bi?'best':''}">${esc(money(c.total))}</td>`).join('')}</tr>`
+      +`<tr class="diff"><td>vs lowest</td>${cs.map(c=>`<td>${c.total===min?'—':'+'+esc(money(c.total-min))}</td>`).join('')}</tr>`
+      +`<tr class="diff"><td>Total interest</td>${cs.map(c=>`<td>${esc(money(c.interest))}</td>`).join('')}</tr>`;
+    $('#cmpTable').innerHTML=`<table class="cmp">${head}<tbody>${body}</tbody></table>`;
+  }
+  const pool=[{id:'current',address:'Calculator now',...S,monthly:calc(S).total,ts:Date.now(),kind:'now'}]
+    .concat(quotes.filter(x=>x.kind==='saved').sort((a,b)=>b.ts-a.ts), quotes.filter(x=>x.kind==='history').sort((a,b)=>b.ts-a.ts).slice(0,15));
+  $('#pick').innerHTML=pool.map(q=>`<li data-id="${esc(q.id)}"><button type="button" class="ck ${cmpSel.includes(q.id)?'on':''}" aria-label="Compare"><span>${cmpSel.includes(q.id)?'✓':''}</span></button>
+    <div class="main"><div class="t">${esc(q.id==='current'?'Calculator now':label(q))}</div><div class="s">${q.kind==='saved'?'Saved':q.kind==='now'?'Current':'History'} · ${esc(k(q.price))} · ${esc(q.rate)}%</div></div><div class="m">${esc(money(q.monthly))}</div></li>`).join('');
+}
+$('#pick').addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;toggleCmp(li.dataset.id);renderCmp()});
+
+/* ---------- nav ---------- */
+function go(v){
+  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='quotes')renderList(); if(v==='cmp')renderCmp(); window.scrollTo(0,0);
+}
+$$('nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+
+let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* ---------- start: reopen last quote ---------- */
+loadLocal(); fill();
+
+(async()=>{
+  try{
+    if(!window.claude?.use)return;
+    const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!d||!u)return;
+    const id=await u.id(); if(!id)return;
+    db=d; base='data/users/'+id;
+    const [cur,qs]=await Promise.all([db.doc(base+'/current').get(),db.collection(base+'/lists/quotes').get()]);
+    const remote=qs.docs.map(s=>({...s.data(),id:s.id||s.data().id}));
+    if(!qs.metadata?.fromCache){
+      const ids=new Set(remote.map(x=>x.id));
+      const localOnly=quotes.filter(x=>!ids.has(x.id));
+      quotes=remote.concat(localOnly);
+      localOnly.forEach(q=>dbWrite(q.id,()=>db.doc(base+'/lists/quotes/'+q.id).set(clean(q))));
+    }else if(remote.length){quotes=remote}
+    if(cur.exists&&!touched){const v=cur.data();if(v.S){S={...DEF,...v.S};cmpSel=v.cmpSel||cmpSel}}
+    saveLocal(); fill();
+    if($('#v-quotes').classList.contains('on'))renderList(); if($('#v-cmp').classList.contains('on'))renderCmp();
+    $('#syncNote').textContent='Saved to your Claude account, so quotes follow you to any device.';
+  }catch(e){console.warn('sync off',e)}
+})();
+}
+</script>
+</body>
+</html>
