@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mortgage">
 <title>Mortgage calculator</title>
-<meta name="claude:search" content="A simple phone-friendly mortgage calculator. Set the price with a slider, and the deposit percent, interest rate, yearly tax and insurance with quick plus and minus jump buttons. Save quotes by property address, browse a history of past quotes, and compare up to three side by side with the monthly payment highlighted.">
+<meta name="claude:search" content="A simple phone-friendly mortgage calculator. Set the price with a slider or accelerating plus and minus buttons, and the deposit percent, interest rate, yearly tax and insurance with quick plus and minus jump buttons. Save quotes by property address, browse a history of past quotes, and compare up to three side by side with the monthly payment highlighted.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -19,15 +19,20 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wrap{max-width:640px;margin:0 auto;padding:0 16px}
-.hero{background:var(--hero);color:var(--heroInk);padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+.hero{position:sticky;top:0;z-index:4;background:var(--hero);color:var(--heroInk);padding:calc(8px + env(safe-area-inset-top)) 0 10px}
 .hero .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.hero h1{font-size:15px;font-weight:500;margin:0;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.big{font-size:52px;font-weight:700;line-height:1.05;margin:6px 0 2px;letter-spacing:-.02em}
-.big small{font-size:18px;font-weight:500;opacity:.75}
-.split{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;opacity:.85}
-.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:10px;background:rgba(0,0,0,.08)}
+.hero h1{font-size:13px;font-weight:500;margin:0;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.big{font-size:36px;font-weight:700;line-height:1.05;margin:2px 0 0;letter-spacing:-.02em}
+.big small{font-size:15px;font-weight:500;opacity:.75}
+.split{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;opacity:.85}
+.bar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:6px;background:rgba(0,0,0,.08)}
 .bar i{display:block;height:100%}
-.pill{border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+.pill{border:1.5px solid currentColor;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;min-height:30px}
+.pstep{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px;align-items:center;margin-top:8px}
+.pstep button{min-height:52px;border-radius:14px;background:var(--field);font-size:28px;font-weight:600;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.pstep button:active{background:var(--mint);color:#0b0b0b}
+.pstep span{text-align:center;font-size:13px;color:var(--mute)}
+.pstep span.hot{color:var(--ink);font-weight:700;font-size:15px}
 .view{display:none}.view.on{display:block}
 .card{padding:16px 0;border-bottom:1px solid var(--line)}
 .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mute);margin-bottom:8px;gap:8px}
@@ -108,6 +113,7 @@ h2{font-size:28px;line-height:1.1;margin:18px 0 4px}
       <div class="pre"><span>$</span><input class="in" id="price" inputmode="numeric" autocomplete="off"></div>
       <input type="range" id="priceR" min="50000" max="3000000" step="5000" aria-label="Price slider">
       <div class="rng"><span>$50k</span><span>$3M</span></div>
+      <div class="pstep"><button type="button" data-s="-1" aria-label="Lower price">−</button><span id="pstepLbl">Tap ±$1k · hold to speed up</span><button type="button" data-s="1" aria-label="Raise price">+</button></div>
     </section>
     <section class="card">
       <div class="lbl"><span>Deposit %</span><span>or type $ below</span></div>
@@ -297,6 +303,16 @@ $$('.seek').forEach(el=>{
   el.addEventListener('keydown',e=>{const b=e.target.closest('button');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();step(+b.dataset.d)}});
 });
 
+/* price +/-: tap = $1k; hold speeds up 1k -> 5k -> 10k -> 25k, landing on round numbers */
+{
+  const el=$('.pstep'), lbl=$('#pstepLbl'); let t1,t2,n=0,dir=0;
+  const size=()=>n<6?1000:n<16?5000:n<28?10000:25000;
+  const bump=()=>{const s=size();let p=S.price+dir*s;if(s>1000)p=dir>0?Math.ceil((S.price+1)/s)*s:Math.floor((S.price-1)/s)*s;setPrice(Math.max(0,p));fill();changed();lbl.textContent=(dir>0?'+':'−')+'$'+(s/1000)+'k';lbl.classList.add('hot');n++};
+  const stop=()=>{clearTimeout(t1);clearInterval(t2);if(dir){dir=0;setTimeout(()=>{if(!dir){lbl.textContent='Tap ±$1k · hold to speed up';lbl.classList.remove('hot')}},900)}};
+  el.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();stop();dir=+b.dataset.s;n=0;bump();t1=setTimeout(()=>t2=setInterval(bump,150),400)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,stop));
+  el.addEventListener('keydown',e=>{const b=e.target.closest('button');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();dir=+b.dataset.s;n=0;bump();stop()}});
+}
 $('#newBtn').addEventListener('click',()=>{S={...DEF};draftId=uid();fill();saveCurrent();toast('New quote')});
 
 /* ---------- save ---------- */
